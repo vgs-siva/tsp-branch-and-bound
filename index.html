@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Travelling Salesman Problem using Branch and Bound</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A1120;
+    --bg-alt:#0E1A2E;
+    --panel:#0F2038;
+    --panel-line:#1F3E63;
+    --panel-line-soft:#17304F;
+    --ink:#E7F0FA;
+    --ink-soft:#9FB7D1;
+    --ink-faint:#5B7998;
+    --teal:#3FC9B4;
+    --teal-soft:rgba(63,201,180,0.14);
+    --gold:#E2A63F;
+    --gold-soft:rgba(226,166,63,0.16);
+    --coral:#E5695C;
+    --coral-soft:rgba(229,105,92,0.18);
+    --node-fill:#173355;
+    --node-stroke:#3D6E9E;
+    --shadow: 0 1px 0 rgba(0,0,0,0.3), 0 18px 34px -18px rgba(0,0,0,0.7);
+    --radius:10px;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:
+      radial-gradient(circle at 85% -5%, rgba(63,201,180,0.07), transparent 42%),
+      radial-gradient(circle at 0% 40%, rgba(226,166,63,0.05), transparent 38%),
+      var(--bg);
+    color:var(--ink);
+    font-family:'Inter', sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  ::selection{ background:var(--teal-soft); color:var(--ink); }
+  .wrap{ max-width:1200px; margin:0 auto; padding:0 24px 90px; }
+
+  header.top{
+    padding:26px 24px 0; max-width:1200px; margin:0 auto;
+    display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap;
+  }
+  .brand{
+    font-family:'IBM Plex Mono', monospace; font-size:13px; letter-spacing:0.08em;
+    color:var(--ink-faint); text-transform:uppercase;
+  }
+  .brand b{ color:var(--ink); }
+  .complexity-chip{
+    font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--ink-faint);
+    display:flex; gap:14px;
+  }
+  .complexity-chip span b{ color:var(--teal); }
+
+  .hero{ padding:42px 24px 8px; max-width:1200px; margin:0 auto; }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace; font-size:12.5px; letter-spacing:0.1em;
+    text-transform:uppercase; color:var(--teal); margin:0 0 16px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .eyebrow::before{ content:""; width:22px; height:1px; background:var(--teal); display:inline-block; }
+  h1{
+    font-family:'Sora', sans-serif; font-weight:700; font-size:clamp(28px, 4.3vw, 48px);
+    line-height:1.08; letter-spacing:-0.01em; margin:0 0 18px; max-width:920px;
+  }
+  h1 em{ font-style:normal; color:var(--teal); }
+  .lede{ font-size:16px; line-height:1.65; color:var(--ink-soft); max-width:660px; margin:0 0 28px; }
+
+  .formula-row{ display:flex; flex-wrap:wrap; gap:14px; margin-bottom:8px; }
+  .formula-card{
+    background:var(--panel); border:1px solid var(--panel-line); border-radius:var(--radius);
+    padding:16px 20px; box-shadow:var(--shadow); flex:1 1 340px;
+  }
+  .formula-card .label{
+    font-family:'IBM Plex Mono', monospace; font-size:11px; text-transform:uppercase;
+    letter-spacing:0.08em; color:var(--ink-faint); margin-bottom:10px;
+  }
+  .formula-card .math{ font-family:'IBM Plex Mono', monospace; font-size:13.5px; color:var(--ink); line-height:1.85; }
+  .formula-card .math .c1{ color:var(--gold); }
+  .formula-card .math .c2{ color:var(--coral); }
+
+  section{ margin-top:52px; }
+  .section-head{ display:flex; align-items:baseline; gap:12px; margin-bottom:18px; flex-wrap:wrap; }
+  .section-num{ font-family:'IBM Plex Mono', monospace; color:var(--ink-faint); font-size:13px; }
+  h2{ font-family:'Sora', sans-serif; font-size:22px; font-weight:700; margin:0; letter-spacing:-0.01em; }
+  .section-sub{ font-size:13.5px; color:var(--ink-faint); margin-left:auto; }
+
+  .panel{
+    background:var(--panel); border:1px solid var(--panel-line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:24px;
+  }
+
+  .input-row{ display:flex; gap:18px; flex-wrap:wrap; align-items:flex-end; }
+  .field{ flex:1 1 300px; min-width:240px; }
+  .field label{
+    display:block; font-family:'IBM Plex Mono', monospace; font-size:11.5px; text-transform:uppercase;
+    letter-spacing:0.06em; color:var(--ink-soft); margin-bottom:10px;
+  }
+  .n-slider-row{ display:flex; align-items:center; gap:14px; }
+  input[type="range"]{
+    -webkit-appearance:none; flex:1; height:4px; border-radius:2px; background:var(--panel-line); outline:none;
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:18px; height:18px; border-radius:50%;
+    background:var(--teal); border:3px solid var(--bg); cursor:pointer; box-shadow:0 0 0 1px var(--teal);
+  }
+  input[type="range"]::-moz-range-thumb{
+    width:18px; height:18px; border-radius:50%; background:var(--teal);
+    border:3px solid var(--bg); cursor:pointer; box-shadow:0 0 0 1px var(--teal);
+  }
+  .n-value{ font-family:'IBM Plex Mono', monospace; font-size:22px; font-weight:700; color:var(--teal); min-width:32px; text-align:center; }
+  .field .hint{ font-size:12px; color:var(--ink-faint); margin-top:9px; }
+
+  .btn{
+    font-family:'Sora', sans-serif; font-weight:600; font-size:14.5px; border:none; border-radius:7px;
+    padding:12px 20px; cursor:pointer; transition:transform .12s ease, background .15s ease;
+  }
+  .btn:active{ transform:translateY(1px); }
+  .btn-primary{ background:var(--teal); color:#06231D; }
+  .btn-primary:hover{ background:#57D9C4; }
+  .btn-secondary{ background:transparent; border:1.5px solid var(--panel-line); color:var(--ink-soft); }
+  .btn-secondary:hover{ border-color:var(--teal); color:var(--teal); }
+  .btn:disabled{ opacity:0.35; cursor:not-allowed; }
+  .btn-row{ display:flex; gap:10px; flex-wrap:wrap; }
+
+  .presets{ display:flex; gap:8px; flex-wrap:wrap; margin-top:18px; }
+  .preset-chip{
+    font-family:'IBM Plex Mono', monospace; font-size:12px; padding:7px 13px; border-radius:20px;
+    border:1px solid var(--panel-line); background:var(--bg-alt); color:var(--ink-soft); cursor:pointer;
+  }
+  .preset-chip:hover{ border-color:var(--teal); color:var(--teal); }
+  .error-msg{ margin-top:14px; font-size:13.5px; color:var(--coral); font-family:'IBM Plex Mono', monospace; display:none; }
+
+  /* distance matrix */
+  .matrix-wrap{ margin-top:20px; overflow-x:auto; }
+  table.dist-matrix{ border-collapse:collapse; font-family:'IBM Plex Mono', monospace; font-size:12.5px; }
+  table.dist-matrix th, table.dist-matrix td{
+    padding:7px 11px; text-align:center; border:1px solid var(--panel-line-soft); color:var(--ink-soft);
+  }
+  table.dist-matrix th{ color:var(--ink-faint); font-weight:600; background:var(--bg-alt); }
+  table.dist-matrix td.diag{ color:var(--ink-faint); }
+
+  /* ---------- Visualization ---------- */
+  .viz-grid{ display:grid; grid-template-columns:minmax(0,1.25fr) minmax(280px,0.9fr); gap:20px; align-items:start; }
+  @media (max-width:920px){ .viz-grid{ grid-template-columns:1fr; } }
+
+  .map-card, .trace-card{
+    background:var(--panel); border:1px solid var(--panel-line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:20px;
+  }
+  .card-title{
+    font-family:'IBM Plex Mono', monospace; font-size:11.5px; text-transform:uppercase;
+    letter-spacing:0.07em; color:var(--ink-faint); margin-bottom:14px; display:flex; justify-content:space-between; align-items:center;
+  }
+  .controls-row{ display:flex; align-items:center; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+  .icon-btn{
+    width:36px; height:36px; border-radius:7px; border:1.5px solid var(--panel-line); background:var(--bg-alt);
+    color:var(--ink); display:flex; align-items:center; justify-content:center; cursor:pointer;
+    font-family:'IBM Plex Mono', monospace; font-size:14px;
+  }
+  .icon-btn:hover{ border-color:var(--teal); }
+  .icon-btn:disabled{ opacity:0.35; cursor:not-allowed; }
+  .speed-select{
+    font-family:'IBM Plex Mono', monospace; font-size:12px; padding:8px 10px; border-radius:7px;
+    border:1.5px solid var(--panel-line); background:var(--bg-alt); color:var(--ink-soft);
+  }
+  .progress-label{ font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--ink-faint); margin-left:auto; }
+
+  .stat-strip{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
+  .stat-pill{
+    background:var(--bg-alt); border:1px solid var(--panel-line-soft); border-radius:7px;
+    padding:8px 12px; font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--ink-soft);
+  }
+  .stat-pill b{ color:var(--teal); font-size:13px; }
+
+  .map-outer{ display:flex; justify-content:center; }
+  svg#city-map{ width:100%; height:auto; max-width:640px; }
+  .city-node circle{ fill:var(--node-fill); stroke:var(--node-stroke); stroke-width:2; }
+  .city-node.start circle{ stroke:var(--teal); stroke-width:3; }
+  .city-node text{ fill:var(--ink); font-family:'IBM Plex Mono', monospace; font-size:12px; font-weight:600; }
+  .edge{ stroke:var(--panel-line); stroke-width:1.5; opacity:0.5; }
+  .edge.considering{ stroke:var(--teal); stroke-width:2.5; stroke-dasharray:5,4; opacity:0.9; }
+  .edge.accepted{ stroke:var(--teal); stroke-width:2.5; opacity:0.9; }
+  .edge.pruned{ stroke:var(--coral); stroke-width:2.5; opacity:0.95; }
+  .edge.best{ stroke:var(--gold); stroke-width:3.5; opacity:1; }
+
+  .legend{ display:flex; gap:16px; flex-wrap:wrap; margin-top:16px; }
+  .legend-item{ display:flex; align-items:center; gap:6px; font-size:12px; color:var(--ink-soft); }
+  .legend-swatch{ width:16px; height:3px; border-radius:2px; }
+
+  .trace-log{
+    height:460px; overflow-y:auto; font-family:'IBM Plex Mono', monospace; font-size:12.3px; line-height:1.7;
+    border-top:1px solid var(--panel-line-soft); padding-top:10px;
+  }
+  .trace-line{ padding:6px 8px; border-radius:5px; margin-bottom:2px; color:var(--ink-soft); opacity:0; animation:fadein .25s ease forwards; }
+  @keyframes fadein{ from{opacity:0; transform:translateY(2px);} to{opacity:1; transform:translateY(0);} }
+  .trace-line.head{ color:var(--ink); font-weight:600; margin-top:10px; border-top:1px dashed var(--panel-line); padding-top:10px; }
+  .trace-line.ok{ background:var(--teal-soft); color:#8FE8D8; font-weight:600; }
+  .trace-line.prune{ background:var(--coral-soft); color:#F0A399; }
+  .trace-line.best{ background:var(--gold-soft); color:#F3C879; font-weight:700; }
+  .trace-empty{ color:var(--ink-faint); font-size:13px; padding:20px 4px; }
+
+  .results-grid{ display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  @media (max-width:760px){ .results-grid{ grid-template-columns:1fr; } }
+  .result-card{
+    background:var(--panel); border:1px solid var(--panel-line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:22px 24px;
+  }
+  .big-cost{ font-family:'Sora', sans-serif; font-weight:800; font-size:44px; color:var(--gold); line-height:1; }
+  .big-cost span{ font-size:15px; color:var(--ink-faint); font-family:'Inter'; font-weight:500; margin-left:8px; }
+  .path-str{
+    font-family:'IBM Plex Mono', monospace; font-size:16px; color:var(--ink); background:var(--bg-alt);
+    border:1px solid var(--panel-line); border-radius:7px; padding:14px 16px; margin-top:6px; line-height:1.7;
+    word-break:break-word;
+  }
+  .path-str .arrow{ color:var(--gold); }
+  .stat-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:20px; }
+  .stat{ background:var(--bg-alt); border:1px solid var(--panel-line-soft); border-radius:7px; padding:12px 14px; }
+  .stat .stat-label{ font-family:'IBM Plex Mono', monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-faint); }
+  .stat .stat-val{ font-family:'IBM Plex Mono', monospace; font-size:20px; font-weight:700; color:var(--ink); margin-top:4px; }
+
+  .placeholder{ color:var(--ink-faint); font-size:14px; padding:8px 2px; }
+
+  footer{
+    margin-top:64px; padding-top:24px; border-top:1px solid var(--panel-line);
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;
+    font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--ink-faint);
+  }
+
+  @media (prefers-reduced-motion: reduce){ *{ animation-duration:0.001s !important; transition-duration:0.001s !important; } }
+  button:focus-visible, input:focus-visible, select:focus-visible{ outline:2px solid var(--teal); outline-offset:2px; }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="brand"><b>TSP · BRANCH AND BOUND</b></div>
+  <div class="complexity-chip">
+    <span>Worst case <b>O(N!)</b></span>
+    <span>Pruned via <b>lower bound</b></span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="hero">
+    <p class="eyebrow">Branch and Bound Technique</p>
+    <h1>Travelling Salesman Problem — Finding the <em>Optimal Path</em></h1>
+    <p class="lede">
+      Visit every city exactly once and return to the start, at minimum total distance.
+      Branch and bound explores partial routes depth-first, but computes a cheap lower
+      bound at every step — the moment a partial route can't possibly beat the best
+      complete tour found so far, that entire branch is pruned without exploring it.
+    </p>
+
+    <div class="formula-row">
+      <div class="formula-card">
+        <div class="label">Lower bound (per city)</div>
+        <div class="math">
+          bound(i) = (min₁(i) + min₂(i)) ⁄ 2<br>
+          <span class="c1">min₁, min₂</span> = two cheapest edges leaving city i<br>
+          initial bound = ⌈ Σ bound(i) ⌉
+        </div>
+      </div>
+      <div class="formula-card">
+        <div class="label">Branching step (edge i→j)</div>
+        <div class="math">
+          newBound = bound − (edgeFactor(i) + min₁(j)) ⁄ 2<br>
+          if newBound + weight ≥ bestCost → <span class="c2">prune branch</span><br>
+          else → descend and keep exploring
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ INPUT ============ -->
+  <section id="input-section">
+    <div class="section-head">
+      <span class="section-num">01</span>
+      <h2>Place the cities</h2>
+      <span class="section-sub">N between 4 and 7</span>
+    </div>
+
+    <div class="panel">
+      <div class="input-row">
+        <div class="field">
+          <label for="n-slider">Number of cities — N</label>
+          <div class="n-slider-row">
+            <input type="range" id="n-slider" min="4" max="7" value="6" step="1">
+            <span class="n-value" id="n-value">6</span>
+          </div>
+          <div class="hint">Cities are dropped at random on the map; distances are straight-line (Euclidean).</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-secondary" id="regen-btn">Regenerate cities</button>
+          <button class="btn btn-primary" id="solve-btn">Solve with branch and bound</button>
+        </div>
+      </div>
+      <div class="error-msg" id="error-msg"></div>
+      <div class="presets">
+        <span class="preset-chip" data-n="4">N = 4</span>
+        <span class="preset-chip" data-n="5">N = 5</span>
+        <span class="preset-chip" data-n="6">N = 6 · default</span>
+        <span class="preset-chip" data-n="7">N = 7</span>
+      </div>
+
+      <div class="matrix-wrap">
+        <table class="dist-matrix" id="dist-matrix"></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ VISUALIZATION ============ -->
+  <section id="viz-section">
+    <div class="section-head">
+      <span class="section-num">02</span>
+      <h2>Watch the search</h2>
+      <span class="section-sub">Explore, bound, prune, repeat</span>
+    </div>
+
+    <div class="viz-grid">
+      <div class="map-card">
+        <div class="card-title">
+          <span>Route map</span>
+          <span id="map-size-label"></span>
+        </div>
+        <div class="controls-row">
+          <button class="icon-btn" id="play-btn" title="Play / Pause" disabled>▶</button>
+          <button class="icon-btn" id="step-btn" title="Step forward" disabled>⏭</button>
+          <button class="icon-btn" id="reset-btn" title="Reset animation" disabled>⟲</button>
+          <select class="speed-select" id="speed-select">
+            <option value="750">Speed: Slow</option>
+            <option value="360" selected>Speed: Medium</option>
+            <option value="120">Speed: Fast</option>
+          </select>
+          <span class="progress-label" id="progress-label">—</span>
+        </div>
+        <div class="stat-strip">
+          <div class="stat-pill">Explored <b id="live-explored">0</b></div>
+          <div class="stat-pill">Pruned <b id="live-pruned">0</b></div>
+          <div class="stat-pill">Best so far <b id="live-best">—</b></div>
+        </div>
+        <div class="map-outer"><svg id="city-map" viewBox="0 0 620 400"></svg></div>
+        <div class="legend">
+          <div class="legend-item"><span class="legend-swatch" style="background:var(--teal); opacity:0.9;"></span>Considering / accepted edge</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:var(--coral);"></span>Pruned edge</div>
+          <div class="legend-item"><span class="legend-swatch" style="background:var(--gold);"></span>Best tour found so far</div>
+        </div>
+      </div>
+
+      <div class="trace-card">
+        <div class="card-title"><span>Branch and bound trace</span></div>
+        <div class="trace-log" id="trace-log">
+          <div class="trace-empty">Solve a map to see each bound, prune, and descent, live.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section id="results-section">
+    <div class="section-head">
+      <span class="section-num">03</span>
+      <h2>Result</h2>
+      <span class="section-sub">Optimal tour &amp; search statistics</span>
+    </div>
+
+    <div class="results-grid">
+      <div class="result-card">
+        <div class="card-title">Minimum tour cost</div>
+        <div class="big-cost" id="big-cost">—</div>
+        <div class="card-title" style="margin-top:22px;">Optimal path</div>
+        <div class="path-str" id="path-str">Run a search to see this.</div>
+      </div>
+      <div class="result-card">
+        <div class="card-title">Search statistics</div>
+        <div class="stat-grid">
+          <div class="stat"><div class="stat-label">Nodes explored</div><div class="stat-val" id="stat-explored">—</div></div>
+          <div class="stat"><div class="stat-label">Branches pruned</div><div class="stat-val" id="stat-pruned">—</div></div>
+          <div class="stat"><div class="stat-label">Initial bound</div><div class="stat-val" id="stat-bound">—</div></div>
+          <div class="stat"><div class="stat-label">Cities</div><div class="stat-val" id="stat-n">—</div></div>
+        </div>
+        <div class="card-title" style="margin-top:22px;">What pruning saved</div>
+        <div class="placeholder" id="prune-note">Run a search to see how much of the search tree was skipped.</div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Travelling Salesman Problem · Branch and Bound</span>
+    <span>Depth-first search with a two-cheapest-edges lower bound</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------------- City generation ----------------
+  let n = 6;
+  let cities = []; // {x,y,label}
+  let dist = [];
+
+  const LABELS = ['A','B','C','D','E','F','G'];
+  const VB_W = 620, VB_H = 400, PAD = 46;
+
+  function generateCities(count){
+    const pts = [];
+    let minDist = 120;
+    let attempts = 0;
+    while (pts.length < count && attempts < 8000){
+      attempts++;
+      const x = PAD + Math.random()*(VB_W - 2*PAD);
+      const y = PAD + Math.random()*(VB_H - 2*PAD);
+      let ok = true;
+      for (const p of pts){
+        const d = Math.hypot(p.x-x, p.y-y);
+        if (d < minDist){ ok = false; break; }
+      }
+      if (ok) pts.push({x,y});
+      if (attempts % 1500 === 0) minDist *= 0.85; // relax if struggling
+    }
+    return pts.map((p,i)=>({...p, label: LABELS[i]}));
+  }
+
+  function buildDistanceMatrix(pts){
+    const m = pts.map(()=> new Array(pts.length).fill(0));
+    for (let i=0;i<pts.length;i++){
+      for (let j=0;j<pts.length;j++){
+        if (i===j) continue;
+        m[i][j] = Math.round(Math.hypot(pts[i].x-pts[j].x, pts[i].y-pts[j].y));
+      }
+    }
+    return m;
+  }
+
+  // ---------------- Branch and bound core (with trace events) ----------------
+  function tspBranchAndBound(adj){
+    const N = adj.length;
+    const firstMin = new Array(N).fill(Infinity);
+    const secondMin = new Array(N).fill(Infinity);
+    for (let i=0;i<N;i++){
+      let first = Infinity, second = Infinity;
+      for (let j=0;j<N;j++){
+        if (i===j) continue;
+        if (adj[i][j] <= first){ second = first; first = adj[i][j]; }
+        else if (adj[i][j] < second) second = adj[i][j];
+      }
+      firstMin[i]=first; secondMin[i]=second;
+    }
+
+    let finalRes = Infinity;
+    let finalPath = null;
+    const visited = new Array(N).fill(false);
+    const currPath = new Array(N+1).fill(-1);
+    const events = [];
+    let nodesExplored = 0, nodesPruned = 0;
+
+    let initialBound = 0;
+    for (let i=0;i<N;i++) initialBound += (firstMin[i]+secondMin[i]);
+    initialBound = Math.ceil(initialBound/2);
+
+    currPath[0] = 0;
+    visited[0] = true;
+
+    function rec(currBound, currWeight, level){
+      nodesExplored++;
+      if (level === N){
+        const lastEdge = adj[currPath[level-1]][currPath[0]];
+        const currRes = currWeight + lastEdge;
+        events.push({type:'leaf', level, path: currPath.slice(0,N), cost: currRes, isNewBest: currRes < finalRes});
+        if (currRes < finalRes){
+          finalPath = currPath.slice(0, N);
+          finalRes = currRes;
+        }
+        return;
+      }
+      for (let i=0;i<N;i++){
+        if (!visited[i]){
+          const from = currPath[level-1];
+          events.push({type:'consider', level, from, to:i});
+          const temp = currBound;
+          currWeight += adj[from][i];
+          let newBound;
+          if (level === 1) newBound = currBound - ((firstMin[from] + firstMin[i])/2);
+          else newBound = currBound - ((secondMin[from] + firstMin[i])/2);
+
+          const projected = newBound + currWeight;
+          events.push({type:'bound', level, from, to:i, projected, bestSoFar: finalRes});
+
+          if (projected < finalRes){
+            currPath[level] = i;
+            visited[i] = true;
+            events.push({type:'descend', level, from, to:i});
+            rec(newBound, currWeight, level+1);
+            visited[i] = false;
+            events.push({type:'backtrack', level, from, to:i});
+          } else {
+            nodesPruned++;
+            events.push({type:'prune', level, from, to:i, projected, bestSoFar: finalRes});
+          }
+          currWeight -= adj[from][i];
+          currBound = temp;
+        }
+      }
+    }
+
+    rec(initialBound, 0, 1);
+    return { cost: finalRes, path: finalPath, nodesExplored, nodesPruned, initialBound, events };
+  }
+
+  // ---------------- State ----------------
+  let events = [];
+  let eventIdx = 0;
+  let playing = false;
+  let timer = null;
+  let bbResult = null;
+  let liveBest = Infinity;
+  let liveExploredCount = 0, livePrunedCount = 0;
+
+  // ---------------- DOM refs ----------------
+  const nSlider = document.getElementById('n-slider');
+  const nValue = document.getElementById('n-value');
+  const regenBtn = document.getElementById('regen-btn');
+  const solveBtn = document.getElementById('solve-btn');
+  const errorMsg = document.getElementById('error-msg');
+  const distMatrixEl = document.getElementById('dist-matrix');
+  const svg = document.getElementById('city-map');
+  const mapSizeLabel = document.getElementById('map-size-label');
+  const traceLog = document.getElementById('trace-log');
+  const playBtn = document.getElementById('play-btn');
+  const stepBtn = document.getElementById('step-btn');
+  const resetBtn = document.getElementById('reset-btn');
+  const speedSelect = document.getElementById('speed-select');
+  const progressLabel = document.getElementById('progress-label');
+  const liveExplored = document.getElementById('live-explored');
+  const livePruned = document.getElementById('live-pruned');
+  const liveBestEl = document.getElementById('live-best');
+  const bigCost = document.getElementById('big-cost');
+  const pathStr = document.getElementById('path-str');
+  const statExplored = document.getElementById('stat-explored');
+  const statPruned = document.getElementById('stat-pruned');
+  const statBound = document.getElementById('stat-bound');
+  const statN = document.getElementById('stat-n');
+  const pruneNote = document.getElementById('prune-note');
+
+  nSlider.addEventListener('input', ()=>{ nValue.textContent = nSlider.value; });
+  document.querySelectorAll('.preset-chip').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      nSlider.value = chip.dataset.n;
+      nValue.textContent = chip.dataset.n;
+      setupAndSolve();
+    });
+  });
+  regenBtn.addEventListener('click', setupAndSolve);
+
+  // ---------------- Distance matrix render ----------------
+  function renderDistMatrix(){
+    let html = '<tr><th></th>' + cities.map(c=>`<th>${c.label}</th>`).join('') + '</tr>';
+    for (let i=0;i<n;i++){
+      html += `<tr><th>${cities[i].label}</th>` + dist[i].map((d,j)=> `<td class="${i===j?'diag':''}">${d}</td>`).join('') + '</tr>';
+    }
+    distMatrixEl.innerHTML = html;
+  }
+
+  // ---------------- Map render ----------------
+  const edgeRefs = {}; // "i-j" -> line element (undirected key, sorted)
+  const nsSVG = "http://www.w3.org/2000/svg";
+
+  function edgeKey(i,j){ return i<j ? i+'-'+j : j+'-'+i; }
+
+  function buildMapSkeleton(){
+    svg.innerHTML = '';
+    svg.setAttribute('viewBox', `0 0 ${VB_W} ${VB_H}`);
+
+    // edges layer (all pairs, faint, drawn first so nodes sit above)
+    const edgeLayer = document.createElementNS(nsSVG, 'g');
+    edgeLayer.setAttribute('id','edge-layer');
+    for (let i=0;i<n;i++){
+      for (let j=i+1;j<n;j++){
+        const line = document.createElementNS(nsSVG, 'line');
+        line.setAttribute('x1', cities[i].x); line.setAttribute('y1', cities[i].y);
+        line.setAttribute('x2', cities[j].x); line.setAttribute('y2', cities[j].y);
+        line.setAttribute('class', 'edge');
+        line.style.opacity = '0.12';
+        edgeLayer.appendChild(line);
+        edgeRefs[edgeKey(i,j)] = line;
+      }
+    }
+    svg.appendChild(edgeLayer);
+
+    // node layer
+    const nodeLayer = document.createElementNS(nsSVG, 'g');
+    for (let i=0;i<n;i++){
+      const g = document.createElementNS(nsSVG, 'g');
+      g.setAttribute('class', 'city-node' + (i===0 ? ' start' : ''));
+      const circle = document.createElementNS(nsSVG, 'circle');
+      circle.setAttribute('cx', cities[i].x); circle.setAttribute('cy', cities[i].y);
+      circle.setAttribute('r', 16);
+      g.appendChild(circle);
+      const text = document.createElementNS(nsSVG, 'text');
+      text.setAttribute('x', cities[i].x); text.setAttribute('y', cities[i].y+4);
+      text.setAttribute('text-anchor','middle');
+      text.textContent = cities[i].label;
+      g.appendChild(text);
+      nodeLayer.appendChild(g);
+    }
+    svg.appendChild(nodeLayer);
+    mapSizeLabel.textContent = `${n} cities`;
+  }
+
+  function setEdgeState(i, j, cls){
+    const line = edgeRefs[edgeKey(i,j)];
+    if (!line) return;
+    line.setAttribute('class', 'edge' + (cls ? ' '+cls : ''));
+    line.style.opacity = cls ? '' : '0.12';
+  }
+
+  function clearTransientEdges(exceptBest){
+    for (const key in edgeRefs){
+      const line = edgeRefs[key];
+      if (exceptBest && line.classList.contains('best')) continue;
+      line.setAttribute('class','edge');
+      line.style.opacity = '0.12';
+    }
+  }
+
+  // active accepted-edge path tracking (to know what to fade on backtrack)
+  let currentAcceptedEdges = [];
+
+  // ---------------- Trace log ----------------
+  function addTraceLine(html, cls){
+    const line = document.createElement('div');
+    line.className = 'trace-line' + (cls ? ' '+cls : '');
+    line.innerHTML = html;
+    traceLog.appendChild(line);
+    traceLog.scrollTop = traceLog.scrollHeight;
+  }
+  function clearTrace(){ traceLog.innerHTML = ''; }
+
+  // ---------------- Animation playback ----------------
+  function resetAnimation(){
+    stopPlaying();
+    eventIdx = 0;
+    liveBest = Infinity;
+    liveExploredCount = 0; livePrunedCount = 0;
+    currentAcceptedEdges = [];
+    buildMapSkeleton();
+    clearTrace();
+    progressLabel.textContent = `0 / ${events.length} steps`;
+    liveExplored.textContent = '0';
+    livePruned.textContent = '0';
+    liveBestEl.textContent = '—';
+    playBtn.textContent = '▶';
+    playBtn.disabled = events.length===0;
+    stepBtn.disabled = events.length===0;
+    resetBtn.disabled = events.length===0;
+  }
+
+  function labelOf(i){ return cities[i].label; }
+
+  function applyEvent(ev){
+    if (ev.type === 'consider'){
+      setEdgeState(ev.from, ev.to, 'considering');
+      addTraceLine(`<span class="head">Level ${ev.level}: from ${labelOf(ev.from)} considering ${labelOf(ev.to)}</span>`);
+    } else if (ev.type === 'bound'){
+      addTraceLine(`<span>&nbsp;&nbsp;projected bound = <b>${ev.projected.toFixed(1)}</b> vs best = ${ev.bestSoFar===Infinity?'∞':ev.bestSoFar}</span>`);
+    } else if (ev.type === 'descend'){
+      setEdgeState(ev.from, ev.to, 'accepted');
+      currentAcceptedEdges.push([ev.from, ev.to]);
+      liveExploredCount++;
+      liveExplored.textContent = liveExploredCount;
+      addTraceLine(`<span>&nbsp;&nbsp;↳ within bound — descend to ${labelOf(ev.to)} ✓</span>`, 'ok');
+    } else if (ev.type === 'backtrack'){
+      setEdgeState(ev.from, ev.to, null);
+      currentAcceptedEdges = currentAcceptedEdges.filter(([a,b])=> !(a===ev.from && b===ev.to));
+      addTraceLine(`<span>Level ${ev.level}: backtrack from ${labelOf(ev.to)} to ${labelOf(ev.from)}</span>`);
+    } else if (ev.type === 'prune'){
+      setEdgeState(ev.from, ev.to, 'pruned');
+      livePrunedCount++;
+      livePruned.textContent = livePrunedCount;
+      addTraceLine(`<span>&nbsp;&nbsp;↳ bound ${ev.projected.toFixed(1)} ≥ best ${ev.bestSoFar===Infinity?'∞':ev.bestSoFar} — prune branch ✕</span>`, 'prune');
+      setTimeout(()=>{ if (edgeRefs[edgeKey(ev.from,ev.to)]?.classList.contains('pruned')) setEdgeState(ev.from, ev.to, null); }, 500);
+    } else if (ev.type === 'leaf'){
+      if (ev.isNewBest){
+        liveBest = ev.cost;
+        liveBestEl.textContent = ev.cost;
+        addTraceLine(`<span class="head">Complete tour: ${ev.path.map(labelOf).join(' → ')} → ${labelOf(ev.path[0])} = <b>${ev.cost}</b> — new best ✓</span>`, 'best');
+        clearTransientEdges(false);
+        // draw best tour in gold
+        for (let k=0;k<ev.path.length;k++){
+          const a = ev.path[k], b = ev.path[(k+1)%ev.path.length];
+          setEdgeState(a, b, 'best');
+        }
+      } else {
+        addTraceLine(`<span>Complete tour: ${ev.path.map(labelOf).join(' → ')} → ${labelOf(ev.path[0])} = ${ev.cost} (not better)</span>`);
+      }
+    }
+  }
+
+  function stepForward(){
+    if (eventIdx >= events.length) { stopPlaying(); return; }
+    applyEvent(events[eventIdx]);
+    eventIdx++;
+    progressLabel.textContent = `${eventIdx} / ${events.length} steps`;
+    if (eventIdx >= events.length){
+      stopPlaying();
+      finalizeResults();
+    }
+  }
+
+  function stopPlaying(){
+    playing = false;
+    playBtn.textContent = '▶';
+    if (timer){ clearTimeout(timer); timer = null; }
+  }
+
+  function playLoop(){
+    if (!playing) return;
+    stepForward();
+    if (eventIdx < events.length){
+      timer = setTimeout(playLoop, Number(speedSelect.value));
+    }
+  }
+
+  playBtn.addEventListener('click', ()=>{
+    if (!events.length) return;
+    if (playing){ stopPlaying(); return; }
+    if (eventIdx >= events.length){ resetAnimation(); }
+    playing = true;
+    playBtn.textContent = '⏸';
+    playLoop();
+  });
+  stepBtn.addEventListener('click', ()=>{ stopPlaying(); stepForward(); });
+  resetBtn.addEventListener('click', resetAnimation);
+
+  // ---------------- Finalize results ----------------
+  function finalizeResults(){
+    bigCost.innerHTML = `${bbResult.cost}<span> total distance</span>`;
+    const pathLabels = bbResult.path.map(labelOf);
+    pathLabels.push(labelOf(bbResult.path[0]));
+    pathStr.innerHTML = pathLabels.join(' <span class="arrow">→</span> ');
+
+    statExplored.textContent = bbResult.nodesExplored;
+    statPruned.textContent = bbResult.nodesPruned;
+    statBound.textContent = bbResult.initialBound;
+    statN.textContent = n;
+
+    const totalDecisions = bbResult.nodesExplored + bbResult.nodesPruned;
+    const pct = totalDecisions > 0 ? Math.round((bbResult.nodesPruned/totalDecisions)*100) : 0;
+    pruneNote.textContent = `${bbResult.nodesPruned} of ${totalDecisions} branch decisions (${pct}%) were pruned before ever reaching a complete tour — the lower bound ruled them out early.`;
+  }
+
+  // ---------------- Setup + solve ----------------
+  function setupAndSolve(){
+    errorMsg.style.display = 'none';
+    const val = Number(nSlider.value);
+    if (!Number.isInteger(val) || val < 4 || val > 7){
+      errorMsg.textContent = 'Please choose N between 4 and 7.';
+      errorMsg.style.display = 'block';
+      return;
+    }
+    n = val;
+    cities = generateCities(n);
+    dist = buildDistanceMatrix(cities);
+    renderDistMatrix();
+
+    bbResult = tspBranchAndBound(dist);
+    events = bbResult.events;
+
+    bigCost.textContent = '—';
+    pathStr.textContent = 'Run a search to see this.';
+    statExplored.textContent = '—';
+    statPruned.textContent = '—';
+    statBound.textContent = '—';
+    statN.textContent = '—';
+    pruneNote.textContent = 'Run a search to see how much of the search tree was skipped.';
+
+    resetAnimation();
+  }
+
+  solveBtn.addEventListener('click', setupAndSolve);
+
+  // initial run
+  setupAndSolve();
+
+})();
+</script>
+</body>
+</html>
